@@ -343,12 +343,6 @@ final class FinderSync: FIFinderSync {
         return []
     }
 
-    override var toolbarItemName: String { L("Alt Right") }
-    override var toolbarItemToolTip: String { L("Alt Right actions") }
-    override var toolbarItemImage: NSImage {
-        altRightIcon() ?? NSImage(size: NSSize(width: 18, height: 18))
-    }
-
     /// One mark for the whole app. The heavy weight matches the menu-bar glyph
     /// and the app icon, so the Finder menu does not show a thinner arrow.
     private func altRightIcon() -> NSImage? {
