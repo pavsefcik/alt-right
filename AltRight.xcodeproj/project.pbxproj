@@ -13,6 +13,9 @@
 		AA000000000000000000000C /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000B /* ContentView.swift */; };
 		AA000000000000000000000E /* FinderAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000D /* FinderAction.swift */; };
 		AA0000000000000000000010 /* FinderActuator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000F /* FinderActuator.swift */; };
+		DD0000000000000000000001 /* NewFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000002 /* NewFile.swift */; };
+		DD0000000000000000000003 /* NewFileType.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000004 /* NewFileType.swift */; };
+		DD0000000000000000000005 /* NewFileType.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000004 /* NewFileType.swift */; };
 		AA0000000000000000000012 /* Localized.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* Localized.swift */; };
 		AA0000000000000000000014 /* Permissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* Permissions.swift */; };
 		AA0000000000000000000016 /* Support.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* Support.swift */; };
@@ -85,6 +88,8 @@
 		AA000000000000000000000B /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AA000000000000000000000D /* FinderAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderAction.swift; sourceTree = "<group>"; };
 		AA000000000000000000000F /* FinderActuator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderActuator.swift; sourceTree = "<group>"; };
+		DD0000000000000000000002 /* NewFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewFile.swift; sourceTree = "<group>"; };
+		DD0000000000000000000004 /* NewFileType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewFileType.swift; sourceTree = "<group>"; };
 		AA0000000000000000000011 /* Localized.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localized.swift; sourceTree = "<group>"; };
 		AA0000000000000000000013 /* Permissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Permissions.swift; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* Support.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support.swift; sourceTree = "<group>"; };
@@ -157,6 +162,8 @@
 				AA000000000000000000000B /* ContentView.swift */,
 				AA000000000000000000000D /* FinderAction.swift */,
 				AA000000000000000000000F /* FinderActuator.swift */,
+				DD0000000000000000000002 /* NewFile.swift */,
+				DD0000000000000000000004 /* NewFileType.swift */,
 				AA0000000000000000000011 /* Localized.swift */,
 				AA0000000000000000000013 /* Permissions.swift */,
 				AA0000000000000000000015 /* Support.swift */,
@@ -342,6 +349,8 @@
 				AA000000000000000000000C,
 				AA000000000000000000000E,
 				AA0000000000000000000010,
+				DD0000000000000000000001,
+				DD0000000000000000000003,
 				AA0000000000000000000012,
 				AA0000000000000000000014,
 				AA0000000000000000000016,
@@ -379,6 +388,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000029,
+				DD0000000000000000000005,
 				AA000000000000000000002B,
 				AA00000000000000000000F7,
 			);
@@ -485,7 +495,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.103.1-rc1;
+				MARKETING_VERSION = 0.103.1-rc2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.pavel.altright;
 				PRODUCT_NAME = "Alt Right";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -508,7 +518,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.103.1-rc1;
+				MARKETING_VERSION = 0.103.1-rc2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.pavel.altright;
 				PRODUCT_NAME = "Alt Right";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -531,7 +541,7 @@
 					"$(inherited)",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 0.103.1-rc1;
+				MARKETING_VERSION = 0.103.1-rc2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.pavel.altright.FinderSync;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -555,7 +565,7 @@
 					"$(inherited)",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 0.103.1-rc1;
+				MARKETING_VERSION = 0.103.1-rc2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.pavel.altright.FinderSync;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

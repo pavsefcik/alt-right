@@ -71,7 +71,7 @@ struct ContentView: View {
             // One mark for the whole app: an arrow pointing up and to the right,
             // nothing around it. Same glyph as the menu bar and the app icon.
             Image(systemName: "arrow.up.right")
-                .font(.system(size: 23, weight: .bold))
+                .font(.system(size: 23, weight: .black))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 38, height: 38)
 

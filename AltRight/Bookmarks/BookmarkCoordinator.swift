@@ -380,6 +380,10 @@ enum FinderSelection {
     struct Location {
         let selection: Items
         let target: Items
+        /// Finder’s `insertion location`: where its own File › New commands
+        /// would create something. Unlike the front window’s target this also
+        /// resolves to the desktop when the desktop is the active surface.
+        let insertionPath: String?
         let raw: [String]
         /// The path or URL the editor should start with, if there is one.
         let path: String?
@@ -422,12 +426,15 @@ enum FinderSelection {
                     set end of output to "TN|" & (name of wTarget as text)
                 end try
             end try
+            try
+                set end of output to "IL|" & (POSIX path of (insertion location as alias))
+            end try
         end tell
         return output
         """
 
         guard let script = NSAppleScript(source: source) else {
-            return Location(selection: Items(), target: Items(), raw: [], path: nil, source: "script unavailable")
+            return Location(selection: Items(), target: Items(), insertionPath: nil, raw: [], path: nil, source: "script unavailable")
         }
 
         var error: NSDictionary?
@@ -437,11 +444,12 @@ enum FinderSelection {
             // -1743: Automation not allowed. -1728: no selection or window.
             // Neither is worth an alert; the editor stays empty.
             AppDelegate.log("Finder location unavailable: \(error)")
-            return Location(selection: Items(), target: Items(), raw: [], path: nil, source: "unavailable")
+            return Location(selection: Items(), target: Items(), insertionPath: nil, raw: [], path: nil, source: "unavailable")
         }
 
         var selection = Items()
         var target = Items()
+        var insertionPath: String?
         var raw: [String] = []
 
         if result.numberOfItems > 0 {
@@ -461,6 +469,7 @@ enum FinderSelection {
                 case "TP|": target.paths.append(value)
                 case "TU|": target.urls.append(value)
                 case "TN|": target.names.append(value)
+                case "IL|": if insertionPath == nil { insertionPath = value }
                 default: break
                 }
             }
@@ -470,6 +479,7 @@ enum FinderSelection {
         return Location(
             selection: selection,
             target: target,
+            insertionPath: insertionPath,
             raw: raw,
             path: chosen.path,
             source: chosen.source

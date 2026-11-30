@@ -17,7 +17,11 @@ let gradient = NSGradient(colors: [
 // MARK: - The arrow
 
 func makeSymbolImage() -> NSImage? {
-    let configuration = NSImage.SymbolConfiguration(pointSize: 700, weight: .bold)
+    // `.black` is the weight the menu-bar glyph uses, so the icon and the
+    // status item read as the same arrow. At 700 pt SF's optical sizing makes
+    // the stroke proportionally a touch thinner than at 18 pt, but it is the
+    // closest the symbol goes; `.bold` looked visibly lighter.
+    let configuration = NSImage.SymbolConfiguration(pointSize: 700, weight: .black)
     guard let symbol = NSImage(systemSymbolName: "arrow.up.right", accessibilityDescription: nil)?
         .withSymbolConfiguration(configuration)
     else { return nil }

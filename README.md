@@ -56,6 +56,7 @@ colour. RAL Design (`RAL 210 60 30`) is a different system and is not supported.
 | **Go to Folder** | `⇧⌘G` | Presses Finder’s own *Go to Folder*. |
 | **Connect to Server** | `⌘K` | Opens Finder’s *Connect to Server* dialog. |
 | **Merge All Windows** | `⌃⌘M` \* | Folds every Finder window into one window as tabs. |
+| **New File** | — | Creates a blank **Markdown**, **Plain Text**, **Rich Text** or **CSV** file in Finder’s `insertion location` — the front window’s folder, or the **desktop** when that is the active surface — then selects it in Finder; press `Return` to rename it. Also in Finder’s own right-click menu. Office package formats (`.docx`, `.xlsx`, …) are deliberately not offered: an empty package is not a document any app can open. |
 | **Add Bookmark** | `⇧⌥⌘B` \* | Pre-filled with Finder’s current selection, or the folder/server its front window shows when nothing is selected. Outside Finder it uses the last path Alt Right saw, then the clipboard. A multi-item Finder selection is added in one go. An unmounted network share is saved as an `smb://…` URL, so opening the bookmark connects the share. |
 | **Bookmarks** | `⌥⌘B` \* | Opens the panel on Bookmarks. |
 | **Copied Paths** | `⌃⌘H` \* | Opens the panel on Copied Paths. |
@@ -65,16 +66,19 @@ colour. RAL Design (`RAL 210 60 30`) is a different system and is not supported.
 \* Registered as a system-wide hot key, so it works while any app is frontmost — not only
 while a menu is open. All six are editable in Settings → Shortcuts.
 
-**In Finder**, right-click → **Alt Right** gives you **Copy Path**, **Paste Path** and
-**Add as Bookmark**. The other commands are one hot key away, or in the menu-bar menu.
+**In Finder**, right-click → **Alt Right** gives you **Copy Path**, **Paste Path**,
+**Add as Bookmark**, **Merge All Windows** and **New File**. The other commands are one hot
+key away, or in the menu-bar menu.
 
 **Merge All Windows** is special: Finder keeps that command only in its *Window* menu and
 gives it no key equivalent of its own. Alt Right reaches it through the accessibility tree by
 its stable identifier — not its (localised) title — so it works in any system language, and
 beeps when there is nothing to merge.
 
-**Right-click the menu-bar icon** for Add Bookmark, Copy Path, Paste Path, Go to Folder,
-Connect to Server, Merge All Windows, Settings…, Search for Updates… and Quit.
+**Right-click the menu-bar icon** for Copy Path, Paste Path, Go to Folder, Connect to
+Server, Add Bookmark, Merge All Windows, New File, Settings…, Search for Updates… and Quit.
+**New File** is enabled when you came from Finder; its submenu creates the file in the
+folder the front Finder window shows.
 
 **iCloud Drive, Google Drive, Dropbox and friends never show third-party Finder menus** —
 that is an Apple limitation. Use the menu-bar icon or the hot keys there; the commands work

@@ -615,14 +615,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         menu.autoenablesItems = false
         let shortcuts = ShortcutStore.shared.settings
 
-        menu.addItem(shortcutItem(
-            L("Add Bookmark"),
-            action: #selector(addBookmarkFromMenu),
-            shortcut: shortcuts.addBookmark
-        ))
-
-        menu.addItem(.separator())
-
         let copyPath = plainItem(L("Copy Path"), action: #selector(copyPathFromMenu))
         copyPath.keyEquivalent = "c"
         copyPath.keyEquivalentModifierMask = [.command, .option]
@@ -649,10 +641,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         menu.addItem(.separator())
 
         menu.addItem(shortcutItem(
+            L("Add Bookmark"),
+            action: #selector(addBookmarkFromMenu),
+            shortcut: shortcuts.addBookmark
+        ))
+
+        menu.addItem(shortcutItem(
             L("Merge All Windows"),
             action: #selector(mergeWindowsFromMenu),
             shortcut: shortcuts.mergeWindows
         ))
+
+        addNewFile(to: menu)
 
         menu.addItem(.separator())
 
@@ -673,6 +673,31 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         return menu
     }
 
+    /// “New File” only makes sense where the user just was: Finder. The target
+    /// folder is resolved when a type is chosen, so opening the menu stays
+    /// instant and does not talk to Finder.
+    private func addNewFile(to menu: NSMenu) {
+        let finderIsContext = applicationBeforePanel?.bundleIdentifier == "com.apple.finder"
+
+        let parent = plainItem(L("New File"), action: nil)
+        parent.isEnabled = finderIsContext
+
+        let submenu = NSMenu(title: L("New File"))
+        submenu.autoenablesItems = false
+        for (index, type) in NewFileType.allCases.enumerated() {
+            let item = plainItem(
+                type.menuTitle,
+                action: #selector(newFileFromMenu(_:))
+            )
+            item.tag = index
+            item.isEnabled = finderIsContext
+            submenu.addItem(item)
+        }
+
+        parent.submenu = submenu
+        menu.addItem(parent)
+    }
+
     private func shortcutItem(
         _ title: String,
         action: Selector,
@@ -684,7 +709,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         return item
     }
 
-    private func plainItem(_ title: String, action: Selector) -> NSMenuItem {
+    private func plainItem(_ title: String, action: Selector?) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
         // No row in this menu has an icon the app drew itself. AppKit would
@@ -749,6 +774,19 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
     @objc private func mergeWindowsFromMenu() {
         runFinderAction(.mergeWindows)
+    }
+
+    @objc private func newFileFromMenu(_ sender: NSMenuItem) {
+        let types = NewFileType.allCases
+        guard sender.tag >= 0, sender.tag < types.count else { return }
+        let type = types[sender.tag]
+        let finderContext = applicationBeforePanel
+
+        // The menu closes before the action runs, so give Finder the beat the
+        // other Finder commands already allow, then create in its front window.
+        DispatchQueue.main.async {
+            NewFileCreator.create(type, finderContext: finderContext)
+        }
     }
 
     @objc private func quit() {

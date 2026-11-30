@@ -264,6 +264,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        if host == "new-file" {
+            Self.log("handling new file url \(raw)")
+            handleNewFile(url: url)
+            return
+        }
+
         guard let action = FinderAction(rawValue: host) else {
             Self.log("unhandled url \(raw)")
             return
@@ -308,6 +314,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return nil
         }
         return paths
+    }
+
+    /// The Finder extension cannot write files itself (it is sandboxed), so it
+    /// sends the folder it right-clicked plus the chosen extension. The desktop
+    /// arrives as `~/Desktop`, which is why this path is explicit rather than
+    /// re-queried from Finder.
+    private func handleNewFile(url: URL) {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let typeValue = components.queryItems?.first(where: { $0.name == "type" })?.value,
+              let type = NewFileType(fileExtension: typeValue),
+              let path = paths(from: url)?.first else {
+            NSSound.beep()
+            return
+        }
+
+        NewFileCreator.create(
+            type,
+            in: URL(fileURLWithPath: path, isDirectory: true)
+        )
     }
 }
 

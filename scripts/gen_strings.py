@@ -14,12 +14,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGETS = ("AltRight", "AltRightFinderSync")
+# Sources outside a target folder that still compile into it. NewFileType is
+# shared with the Finder extension so both menus offer the same formats.
+EXTRA_SOURCES = {
+    "AltRightFinderSync": ("AltRight/NewFileType.swift",),
+}
 L_CALL = re.compile(r'L\(\s*"((?:[^"\\]|\\.)*)"\s*\)')
 
 
 def keys(for_target: str) -> list:
     found = []
-    for path in sorted((ROOT / for_target).rglob("*.swift")):
+    paths = sorted((ROOT / for_target).rglob("*.swift"))
+    paths += [ROOT / path for path in EXTRA_SOURCES.get(for_target, ())]
+    for path in paths:
         for match in L_CALL.finditer(path.read_text(encoding="utf-8")):
             key = match.group(1)
             if key not in found:

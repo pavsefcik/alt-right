@@ -64,6 +64,14 @@
 "Accessibility Access Needed" = "Accessibility Access Needed";
 "Alt Right needs Accessibility access to press Finder shortcuts for you.\n\nOpen System Settings › Privacy & Security › Accessibility and enable Alt Right." = "Alt Right needs Accessibility access to press Finder shortcuts for you.\n\nOpen System Settings › Privacy & Security › Accessibility and enable Alt Right.";
 "Open System Settings" = "Open System Settings";
+"Open a Finder window to a folder you can write to, then try again." = "Open a Finder window to a folder you can write to, then try again.";
+"Untitled" = "Untitled";
+"There are too many files with that name." = "There are too many files with that name.";
+"Could Not Create File" = "Could Not Create File";
+"Markdown" = "Markdown";
+"Plain Text" = "Plain Text";
+"Rich Text" = "Rich Text";
+"CSV" = "CSV";
 "Relevance" = "Relevance";
 "Name" = "Name";
 "Recently Added" = "Recently Added";
@@ -102,6 +110,7 @@
 "Settings…" = "Settings…";
 "Search for Updates…" = "Search for Updates…";
 "Quit Alt Right" = "Quit Alt Right";
+"New File" = "New File";
 "%@ already uses that shortcut." = "%@ already uses that shortcut.";
 "Clear" = "Clear";
 "Copied" = "Copied";
