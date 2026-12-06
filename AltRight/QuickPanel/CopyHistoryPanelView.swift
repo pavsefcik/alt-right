@@ -10,7 +10,7 @@ struct CopyHistoryPanelView: View {
 
     @FocusState private var searchFocused: Bool
 
-    @State private var lastClickID: CopyEntry.ID?
+    @State private var lastClickID: CopyRow.ID?
     @State private var lastClickAt = Date.distantPast
     @State private var showCopied = false
     @State private var copyToastTask: DispatchWorkItem?
@@ -29,7 +29,9 @@ struct CopyHistoryPanelView: View {
             }
         }
         .onAppear {
-            model.reset()
+            // The face is reset (data reloaded, filter cleared) by
+            // `QuickPanelModel` right before it is put on screen; resetting
+            // again here would read the history file a second time.
             DispatchQueue.main.async {
                 searchFocused = true
             }
@@ -60,8 +62,14 @@ struct CopyHistoryPanelView: View {
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(model.entries) { entry in
-                            row(for: entry)
-                                .id(entry.id)
+                            CopyRowView(
+                                row: entry,
+                                selected: entry.id == model.selectedID,
+                                onClick: { handleClick(entry) },
+                                onCopy: { copy(entry) },
+                                onDelete: { model.remove(entry) }
+                            )
+                            .id(entry.id)
                         }
                     }
                     .padding(8)
@@ -73,89 +81,6 @@ struct CopyHistoryPanelView: View {
                     }
                 }
             }
-        }
-    }
-
-    private func row(for entry: CopyEntry) -> some View {
-        let selected = entry.id == model.selectedID
-        // A copy whose whole text is one colour is still copied verbatim;
-        // the swatch only decides how the row is drawn.
-        let color = ColorLiteral.parse(entry.text)
-        // Display only: the stored text, and what Copy puts back on the
-        // pasteboard, is always `entry.text`.
-        let preview = CopyPreview(text: entry.text)
-
-        return HStack(spacing: 10) {
-            if let color {
-                ColorSwatch(color: color)
-            } else {
-                IconTile(symbol: "doc.on.doc")
-            }
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(preview.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-
-                if let detail = preview.detail {
-                    Text(detail)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-
-                if let color {
-                    Text(color.summary)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                HStack(spacing: 6) {
-                    Text(entry.date.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-
-                    Text(entry.text.count == 1
-                         ? L("1 character")
-                         : String(format: L("%d characters"), entry.text.count))
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .listRowHighlight(selected: selected)
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0).onEnded { value in
-                guard abs(value.translation.width) < 3,
-                      abs(value.translation.height) < 3 else {
-                    return
-                }
-                handleClick(entry)
-            }
-        )
-        .contextMenu {
-            Button(L("Copy")) { copy(entry) }
-
-            // A copy that happens to be a path can become a bookmark, exactly
-            // like one picked from the path history.
-            if Bookmark.normalizedPath(preview.title) != nil {
-                Button(L("Add Bookmark…")) {
-                    BookmarkCoordinator.shared.presentNewBookmark(
-                        initialPath: Bookmark.normalizedPath(entry.text) ?? preview.title
-                    )
-                }
-            }
-
-            Divider()
-            Button(L("Delete"), role: .destructive) { model.remove(entry) }
         }
     }
 
@@ -205,7 +130,7 @@ struct CopyHistoryPanelView: View {
         .padding(.vertical, 11)
     }
 
-    private func handleClick(_ entry: CopyEntry) {
+    private func handleClick(_ entry: CopyRow) {
         let now = Date()
         if lastClickID == entry.id,
            now.timeIntervalSince(lastClickAt) < 0.4 {
@@ -222,6 +147,7 @@ struct CopyHistoryPanelView: View {
     }
 
     private func copySelected() {
+        model.flushPendingFilter()
         guard let entry = model.selected else {
             NSSound.beep()
             return
@@ -231,7 +157,7 @@ struct CopyHistoryPanelView: View {
 
     /// Copying leaves the panel open, like a clipboard manager: the user may
     /// want to copy another entry next. A short confirmation says it worked.
-    private func copy(_ entry: CopyEntry) {
+    private func copy(_ entry: CopyRow) {
         ClipboardWriter.write(entry.text)
         showCopiedConfirmation()
     }
@@ -252,25 +178,102 @@ struct CopyHistoryPanelView: View {
     }
 }
 
-/// Display-only flattening of a copied text for its row: the first line is the
-/// headline, the rest follows it flattened onto one line. Every run of
-/// whitespace — spaces, tabs, non-breaking spaces, any line break — collapses
-/// to a single space and blank lines disappear, so the row stays tidy. Nothing
-/// here touches the stored entry: copying the row writes the original text back
-/// to the pasteboard unchanged.
-private struct CopyPreview {
-    let title: String
-    let detail: String?
+/// One row of the copy history.
+///
+/// A separate view so that moving the selection — an arrow key — rebuilds the
+/// two rows whose `selected` changed, not all 200. The comparison ignores the
+/// action closures and looks at the row's identity, which is exactly what the
+/// row's appearance depends on.
+private struct CopyRowView: View, Equatable {
+    let row: CopyRow
+    let selected: Bool
+    let onClick: () -> Void
+    let onCopy: () -> Void
+    let onDelete: () -> Void
 
-    init(text: String) {
-        let lines = text
-            .components(separatedBy: .newlines)
-            .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
-            .filter { !$0.isEmpty }
+    // A copy whose whole text is one colour is still copied verbatim; the
+    // swatch only decides how the row is drawn.
+    private var color: ColorLiteral? { row.color }
+    // Display only: the stored text, and what Copy puts back on the pasteboard,
+    // is always `row.text`.
+    private var preview: CopyPreview { row.preview }
 
-        title = lines.first ?? text
-        detail = lines.count > 1
-            ? lines.dropFirst().joined(separator: " ")
-            : nil
+    var body: some View {
+        HStack(spacing: 10) {
+            if let color {
+                ColorSwatch(color: color)
+            } else {
+                IconTile(symbol: "doc.on.doc")
+            }
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(preview.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+
+                if let detail = preview.detail {
+                    Text(detail)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+
+                if let color {
+                    Text(color.summary)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: 6) {
+                    Text(row.dateText)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+
+                    Text(row.characterText)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .listRowHighlight(selected: selected)
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0).onEnded { value in
+                guard abs(value.translation.width) < 3,
+                      abs(value.translation.height) < 3 else {
+                    return
+                }
+                onClick()
+            }
+        )
+        .contextMenu {
+            Button(L("Copy")) { onCopy() }
+
+            // A copy that happens to be a path can become a bookmark, exactly
+            // like one picked from the path history. The headline is what
+            // decides: a multi-line list of paths offers its first line, and
+            // the whole text is preferred when it is one path itself.
+            if let headline = Bookmark.normalizedPath(preview.title) {
+                Button(L("Add Bookmark…")) {
+                    BookmarkCoordinator.shared.presentNewBookmark(
+                        initialPath: Bookmark.normalizedPath(row.text) ?? headline
+                    )
+                }
+            }
+
+            Divider()
+            Button(L("Delete"), role: .destructive) { onDelete() }
+        }
+    }
+
+    static func == (first: CopyRowView, second: CopyRowView) -> Bool {
+        first.row === second.row && first.selected == second.selected
     }
 }

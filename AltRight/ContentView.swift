@@ -132,16 +132,16 @@ struct ContentView: View {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                Text(copies.entries.count == 1
+                Text(copies.count == 1
                      ? String(format: L("%d copy"), 1)
-                     : String(format: L("%d copies"), copies.entries.count))
+                     : String(format: L("%d copies"), copies.count))
                     .font(.system(size: 12, weight: .medium))
                 Spacer(minLength: 0)
                 Button(L("Clear All")) {
                     copies.clear()
                 }
                 .buttonStyle(PanelButtonStyle())
-                .disabled(copies.entries.isEmpty)
+                .disabled(copies.count == 0)
             }
         }
         .onAppear {

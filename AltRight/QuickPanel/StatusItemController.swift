@@ -553,6 +553,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// Enter on a copy puts it back on the pasteboard and closes the panel, so
     /// the next ⌘V lands where the user was working.
     private func copyHistorySelected() {
+        // A filter keystroke may still be waiting on its debounce; act on what
+        // the user can see, not on the list from before the keystroke.
+        model.copyHistory.flushPendingFilter()
         guard let entry = model.copyHistory.selected else {
             NSSound.beep()
             return

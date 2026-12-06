@@ -129,10 +129,25 @@ final class QuickPanelModel: ObservableObject {
         editor = nil
         endDeleteMode()
         query = ""
-        history.reset()
-        copyHistory.reset()
+        // Only the face that opens needs its history: each one re-reads its
+        // file, and the other face reloads when the user switches to it.
+        reset(mode)
         refresh()
         focusGeneration += 1
+    }
+
+    /// Reloads the data behind one face. `load()` reads the file from disk, so
+    /// this is called when a face is about to become visible, not for all of
+    /// them at once.
+    private func reset(_ mode: Mode) {
+        switch mode {
+        case .bookmarks:
+            break
+        case .history:
+            history.reset()
+        case .copyHistory:
+            copyHistory.reset()
+        }
     }
 
     func showHistory() {
@@ -155,13 +170,9 @@ final class QuickPanelModel: ObservableObject {
         endDeleteMode()
         self.mode = mode
 
-        switch mode {
-        case .bookmarks:
+        reset(mode)
+        if mode == .bookmarks {
             refresh()
-        case .history:
-            history.reset()
-        case .copyHistory:
-            copyHistory.reset()
         }
     }
 

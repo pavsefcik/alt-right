@@ -12,12 +12,138 @@ struct CopyEntry: Codable, Identifiable, Hashable {
     var id: String { text }
 }
 
+/// A stored copy plus everything the panel derives from it.
+///
+/// The derivations are what used to make a long history slow: the filter folded
+/// and compared the full text on every keystroke, and every row rebuilt its
+/// preview from its entire 20 000-character allowance on every redraw. Each of
+/// them is now computed once, on first use, and kept. Nothing here is
+/// persisted — the file on disk stays `CopyEntry` only.
+@MainActor
+final class CopyRow: Identifiable {
+    let entry: CopyEntry
+
+    /// `String.count` walks the whole string, so count once instead of once per
+    /// redraw. Also the budget unit for the background fold.
+    let characterCount: Int
+
+    private var folded: Data?
+    private var _preview: CopyPreview?
+    private var _color: ColorLiteral?
+    private var colorResolved = false
+    private var _dateText: String?
+
+    init(entry: CopyEntry) {
+        self.entry = entry
+        self.characterCount = entry.text.count
+    }
+
+    nonisolated var id: String { entry.id }
+    var text: String { entry.text }
+    var date: Date { entry.date }
+
+    /// The filter's haystack: the text lowercased with diacritics stripped, as
+    /// UTF-8 bytes.
+    ///
+    /// Bytes, because every string-level search of the full text is slow.
+    /// `range(of:options: [.caseInsensitive, .diacriticInsensitive])` goes
+    /// through ICU collation at roughly 12 MB/s — ~400 ms per keystroke on a
+    /// full 200 × 20 000-character history — and even `String.contains` on
+    /// pre-folded text costs ~100 ms there, since it walks grapheme clusters.
+    /// `Data.range(of:)` is a byte search: ~1.5 ms for the same corpus.
+    ///
+    /// A UTF-8 needle only ever matches at a scalar boundary inside valid UTF-8,
+    /// so the byte search cannot report a match the string search would not.
+    var searchBytes: Data {
+        if let folded { return folded }
+        let value = Self.foldToBytes(entry.text)
+        folded = value
+        return value
+    }
+
+    var isSearchTextReady: Bool { folded != nil }
+
+    /// Lowercased with diacritics stripped, as UTF-8. Used for both the needle
+    /// and the haystack, so `Café` matches `cafe` in either direction.
+    nonisolated static func foldToBytes(_ text: String) -> Data {
+        let folded = text.folding(
+            options: [.caseInsensitive, .diacriticInsensitive],
+            locale: .current
+        )
+        return Data(folded.utf8)
+    }
+
+    var preview: CopyPreview {
+        if let _preview { return _preview }
+        let value = CopyPreview(text: entry.text)
+        _preview = value
+        return value
+    }
+
+    var color: ColorLiteral? {
+        if !colorResolved {
+            _color = ColorLiteral.parse(entry.text)
+            colorResolved = true
+        }
+        return _color
+    }
+
+    var dateText: String {
+        if let _dateText { return _dateText }
+        let value = entry.date.formatted(date: .abbreviated, time: .shortened)
+        _dateText = value
+        return value
+    }
+
+    var characterText: String {
+        characterCount == 1
+            ? L("1 character")
+            : String(format: L("%d characters"), characterCount)
+    }
+}
+
+/// Display-only flattening of a copied text for its row: the first line is the
+/// headline, the rest follows it flattened onto one line. Every run of
+/// whitespace — spaces, tabs, non-breaking spaces, any line break — collapses
+/// to a single space and blank lines disappear, so the row stays tidy. Nothing
+/// here touches the stored entry: copying the row writes the original text back
+/// to the pasteboard unchanged.
+///
+/// Only the first `sourceLimit` characters are considered: a row shows at most
+/// a headline and two detail lines, so flattening a 20 000-character log —
+/// hundreds of lines — to get there is work nobody ever sees.
+struct CopyPreview {
+    static let sourceLimit = 2_000
+
+    let title: String
+    let detail: String?
+
+    init(text: String) {
+        let source = text.count > Self.sourceLimit
+            ? String(text.prefix(Self.sourceLimit))
+            : text
+
+        let lines = source
+            .components(separatedBy: .newlines)
+            .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            .filter { !$0.isEmpty }
+
+        title = lines.first ?? source
+        detail = lines.count > 1
+            ? lines.dropFirst().joined(separator: " ")
+            : nil
+    }
+}
+
 @MainActor
 final class CopyHistoryStore: ObservableObject {
     static let shared = CopyHistoryStore()
 
-    @Published private(set) var entries: [CopyEntry] = []
+    @Published private(set) var rows: [CopyRow] = []
     @Published private(set) var lastError: String?
+
+    var entries: [CopyEntry] { rows.map(\.entry) }
+    var count: Int { rows.count }
 
     let fileURL: URL
     private let limit = 200
@@ -25,6 +151,13 @@ final class CopyHistoryStore: ObservableObject {
     /// Anything longer than this (a whole file, a wall of logs) is not
     /// something anyone pastes from a menu, and it would bloat the JSON.
     static let maxLength = 20_000
+
+    /// Writing goes through one serial queue: the main thread only encodes (a
+    /// millisecond), and the order of writes still matches the order of copies.
+    private static let writeQueue = DispatchQueue(
+        label: "com.pavel.altright.copy-history.write",
+        qos: .utility
+    )
 
     init(fileURL: URL = CopyHistoryStore.defaultFileURL) {
         self.fileURL = fileURL
@@ -44,10 +177,10 @@ final class CopyHistoryStore: ObservableObject {
 
     func load() {
         do {
-            entries = try read()
+            rows = try read().map(CopyRow.init(entry:))
             lastError = nil
         } catch {
-            entries = []
+            rows = []
             lastError = "Could not read copy history.\n\n\(error.localizedDescription)"
         }
     }
@@ -60,11 +193,11 @@ final class CopyHistoryStore: ObservableObject {
             return
         }
 
-        entries.removeAll { $0.text == text }
-        entries.insert(CopyEntry(text: text, date: Date()), at: 0)
+        rows.removeAll { $0.text == text }
+        rows.insert(CopyRow(entry: CopyEntry(text: text, date: Date())), at: 0)
 
-        if entries.count > limit {
-            entries = Array(entries.prefix(limit))
+        if rows.count > limit {
+            rows = Array(rows.prefix(limit))
         }
 
         persist()
@@ -72,32 +205,45 @@ final class CopyHistoryStore: ObservableObject {
 
     func remove(texts: Set<String>) {
         guard !texts.isEmpty else { return }
-        entries.removeAll { texts.contains($0.text) }
+        rows.removeAll { texts.contains($0.text) }
         persist()
     }
 
     func clear() {
-        entries = []
+        rows = []
         persist()
     }
 
     private func persist() {
         do {
-            let folder = fileURL.deletingLastPathComponent()
             try FileManager.default.createDirectory(
-                at: folder,
+                at: fileURL.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
 
+            // Compact, not pretty-printed: the pretty form re-indents every
+            // line of every multi-line copy, which is most of the encode cost
+            // and a third of the file size for no reader's benefit.
             let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
-            let data = try encoder.encode(entries)
-            try data.write(to: fileURL, options: .atomic)
-            try? FileManager.default.setAttributes(
-                [.posixPermissions: 0o600],
-                ofItemAtPath: fileURL.path
-            )
+            encoder.outputFormatting = [.withoutEscapingSlashes]
+            let data = try encoder.encode(rows.map(\.entry))
+            let url = fileURL
+
             lastError = nil
+
+            Self.writeQueue.async {
+                do {
+                    try data.write(to: url, options: .atomic)
+                    try? FileManager.default.setAttributes(
+                        [.posixPermissions: 0o600],
+                        ofItemAtPath: url.path
+                    )
+                } catch {
+                    Task { @MainActor in
+                        CopyHistoryStore.shared.lastError = error.localizedDescription
+                    }
+                }
+            }
         } catch {
             lastError = error.localizedDescription
         }
